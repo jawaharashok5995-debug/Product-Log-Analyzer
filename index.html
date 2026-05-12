@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Log Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+/* ===== RESET ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ===== DARK THEME (default) ===== */
+:root, [data-theme="dark"] {
+  --bg-base: #040810;
+  --bg-panel: #080f1c;
+  --bg-card: #0c1525;
+  --bg-card2: #0f1b2d;
+  --border: #1a2d4a;
+  --border-glow: #1e6fff;
+  --accent: #0d8fff;
+  --accent2: #00d4ff;
+  --accent3: #00ff9d;
+  --warn: #ffb300;
+  --danger: #ff3d57;
+  --info: #4db8ff;
+  --minor: #00e5ff;
+  --med: #ffb300;
+  --major: #ff3d57;
+  --text-primary: #e8f4ff;
+  --text-secondary: #7a9bc0;
+  --text-dim: #3a5a7a;
+  --font-head: 'Exo 2', sans-serif;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-body: 'Rajdhani', sans-serif;
+  --shadow-glow: 0 0 20px rgba(13,143,255,0.2);
+  --shadow-card: 0 8px 32px rgba(0,0,0,0.6), 0 2px 8px rgba(0,0,0,0.4);
+  --shadow-3d: 0 20px 60px rgba(0,0,0,0.8), 0 4px 16px rgba(13,143,255,0.1), inset 0 1px 0 rgba(255,255,255,0.05);
+  --topbar-bg: rgba(4,8,16,0.97);
+  --grid-line: rgba(13,143,255,0.03);
+  --chart-grid: rgba(26,45,74,0.5);
+  --chart-tick: #7a9bc0;
+  --table-hover: rgba(13,143,255,0.06);
+  --table-stripe: rgba(255,255,255,0.01);
+  --input-bg: #0c1525;
+  --modal-bg: #0c1525;
+  --radial-glow: rgba(13,143,255,0.06);
+}
+
+/* ===== LIGHT THEME ===== */
+[data-theme="light"] {
+  --bg-base: #f0f4f8;
+  --bg-panel: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card2: #f7fafd;
+  --border: #d1dde8;
+  --border-glow: #0d8fff;
+  --accent: #0d8fff;
+  --accent2: #0077cc;
+  --accent3: #00a86b;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --info: #2563eb;
+  --minor: #0891b2;
+  --med: #d97706;
+  --major: #dc2626;
+  --text-primary: #1a2940;
+  --text-secondary: #4a6680;
+  --text-dim: #8aa5be;
+  --shadow-glow: 0 0 20px rgba(13,143,255,0.12);
+  --shadow-card: 0 4px 20px rgba(0,0,0,0.08), 0 1px 4px rgba(0,0,0,0.05);
+  --shadow-3d: 0 8px 32px rgba(0,0,0,0.1), 0 2px 8px rgba(13,143,255,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+  --topbar-bg: rgba(255,255,255,0.97);
+  --grid-line: rgba(13,143,255,0.04);
+  --chart-grid: rgba(200,215,230,0.7);
+  --chart-tick: #4a6680;
+  --table-hover: rgba(13,143,255,0.04);
+  --table-stripe: rgba(0,0,0,0.015);
+  --input-bg: #f7fafd;
+  --modal-bg: #ffffff;
+  --radial-glow: rgba(13,143,255,0.04);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg-base);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+/* ===== GRID BG ===== */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+  transition: opacity 0.35s;
+}
+[data-theme="light"] body::before { opacity: 0.6; }
+
+body::after {
+  content: '';
+  position: fixed;
+  top: -50%; left: -20%;
+  width: 60%; height: 60%;
+  background: radial-gradient(circle, var(--radial-glow) 0%, transparent 70%);
+  pointer-events: none; z-index: 0;
+}
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-base); }
+::-webkit-scrollbar-thumb { background: var(--border-glow); border-radius: 3px; }
+
+/* ===== TOPBAR ===== */
+.topbar {
+  position: fixed; top: 0; left: 0; right: 0; height: 64px;
+  background: var(--topbar-bg);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  display: flex; align-items: center; padding: 0 24px; gap: 16px;
+  z-index: 1000;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.12);
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 36px; height: 36px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+  box-shadow: 0 0 16px rgba(13,143,255,0.35);
+}
+.logo-text {
+  font-family: var(--font-head); font-size: 18px; font-weight: 800; letter-spacing: 1px;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.logo-sub {
+  font-family: var(--font-mono); font-size: 10px; color: var(--text-dim);
+  letter-spacing: 2px; display: block; line-height: 1; margin-top: 2px;
+}
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+
+/* ===== THEME TOGGLE ===== */
+.theme-toggle {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  background: var(--bg-card2);
+  border: 1px solid var(--border);
+  border-radius: 20px; cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--text-secondary);
+  transition: all 0.25s ease;
+  user-select: none;
+}
+.theme-toggle:hover { border-color: var(--accent2); color: var(--accent2); }
+.theme-toggle-track {
+  width: 32px; height: 16px;
+  background: var(--border);
+  border-radius: 8px;
+  position: relative; transition: background 0.25s;
+}
+[data-theme="light"] .theme-toggle-track { background: var(--accent2); }
+.theme-toggle-thumb {
+  width: 12px; height: 12px;
+  background: white;
+  border-radius: 50%;
+  position: absolute; top: 2px; left: 2px;
+  transition: transform 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+[data-theme="light"] .theme-toggle-thumb { transform: translateX(16px); }
+
+.status-badge {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 12px; border-radius: 20px;
+  border: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary);
+}
+.status-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent3);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(0,255,157,0.4); }
+  50% { opacity:0.7; box-shadow: 0 0 0 6px rgba(0,255,157,0); }
+}
+#totalBadge {
+  font-family: var(--font-mono); font-size: 11px;
+  color: var(--accent2); padding: 4px 12px;
+  border: 1px solid rgba(13,143,255,0.2); border-radius: 20px;
+  background: rgba(13,143,255,0.06);
+}
+
+/* ===== NAV TABS ===== */
+.nav-tabs {
+  display: flex; gap: 2px; padding: 0 24px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border);
+  position: fixed; top: 64px; left: 0; right: 0; z-index: 999;
+  backdrop-filter: blur(20px);
+  transition: background 0.35s ease;
+}
+.nav-tab {
+  padding: 14px 22px;
+  font-family: var(--font-head); font-size: 13px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-secondary); cursor: pointer;
+  border: none; background: transparent;
+  position: relative; transition: all 0.3s ease;
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+.nav-tab:hover { color: var(--accent2); }
+.nav-tab.active { color: var(--accent2); }
+.nav-tab.active::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+  box-shadow: 0 0 10px var(--accent2);
+}
+.tab-icon { font-size: 15px; }
+
+/* ===== MAIN ===== */
+.main { padding-top: 120px; padding-bottom: 40px; min-height: 100vh; position: relative; z-index: 1; }
+
+/* ===== PAGES ===== */
+.page { display: none; padding: 24px; max-width: 1400px; margin: 0 auto; }
+.page.active { display: block; animation: fadeInUp 0.4s ease; }
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== UPLOAD ===== */
+.upload-hero {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; min-height: calc(100vh - 200px);
+  text-align: center; position: relative;
+}
+.upload-hero-bg {
+  position: absolute; inset: -100px;
+  background: radial-gradient(ellipse at center, rgba(13,143,255,0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.upload-title {
+  font-family: var(--font-head);
+  font-size: clamp(28px, 5vw, 52px); font-weight: 800; letter-spacing: 2px; line-height: 1.1;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent2) 50%, var(--accent) 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.upload-subtitle {
+  font-family: var(--font-mono); font-size: 13px; color: var(--text-secondary);
+  letter-spacing: 3px; margin-bottom: 48px; text-transform: uppercase;
+}
+.drop-zone {
+  width: 100%; max-width: 580px;
+  border: 2px dashed var(--border-glow); border-radius: 20px;
+  padding: 56px 40px; cursor: pointer; transition: all 0.3s ease;
+  background: rgba(13,143,255,0.03); position: relative; overflow: hidden;
+}
+[data-theme="light"] .drop-zone { background: rgba(13,143,255,0.03); }
+.drop-zone::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(13,143,255,0.05), transparent, rgba(0,212,255,0.05));
+  opacity: 0; transition: opacity 0.3s;
+}
+.drop-zone:hover::before, .drop-zone.dragover::before { opacity: 1; }
+.drop-zone:hover, .drop-zone.dragover {
+  border-color: var(--accent2);
+  box-shadow: 0 0 40px rgba(0,212,255,0.15), inset 0 0 40px rgba(0,212,255,0.05);
+  transform: scale(1.01);
+}
+.drop-icon {
+  font-size: 64px; margin-bottom: 20px; display: block;
+  filter: drop-shadow(0 0 20px rgba(13,143,255,0.5));
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.drop-text { font-family: var(--font-head); font-size: 20px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+.drop-sub { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); letter-spacing: 1px; }
+.upload-btn-row { margin-top: 24px; display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+input[type="file"] { display: none; }
+
+/* ===== BUTTONS ===== */
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 12px 28px; border-radius: 10px;
+  font-family: var(--font-head); font-size: 14px; font-weight: 600;
+  letter-spacing: 1px; text-transform: uppercase;
+  cursor: pointer; border: none; transition: all 0.25s ease;
+  position: relative; overflow: hidden;
+}
+.btn::before {
+  content: ''; position: absolute; top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  transition: left 0.5s;
+}
+.btn:hover::before { left: 100%; }
+.btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; box-shadow: 0 4px 20px rgba(13,143,255,0.35); }
+.btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(13,143,255,0.5); }
+.btn-secondary { background: rgba(13,143,255,0.1); color: var(--accent2); border: 1px solid rgba(13,143,255,0.3); }
+[data-theme="light"] .btn-secondary { background: rgba(13,143,255,0.06); }
+.btn-secondary:hover { background: rgba(13,143,255,0.2); border-color: var(--accent2); transform: translateY(-2px); }
+.btn-danger { background: rgba(255,61,87,0.1); color: var(--danger); border: 1px solid rgba(255,61,87,0.3); }
+.btn-danger:hover { background: rgba(255,61,87,0.2); transform: translateY(-2px); }
+.btn-success { background: linear-gradient(135deg, #00c853, #00e676); color: #000; box-shadow: 0 4px 20px rgba(0,200,83,0.3); }
+.btn-success:hover { transform: translateY(-2px); }
+.btn-sm { padding: 8px 16px; font-size: 12px; }
+.btn-export { background: linear-gradient(135deg, #c62828, #ef5350); color: white; box-shadow: 0 4px 20px rgba(198,40,40,0.3); }
+.btn-export:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(198,40,40,0.4); }
+.btn-back { background: rgba(13,143,255,0.1); color: var(--accent2); border: 1px solid rgba(13,143,255,0.3); }
+.btn-back:hover { background: rgba(13,143,255,0.2); transform: translateY(-2px); }
+
+/* ===== SECTION HEADER ===== */
+.section-header {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+}
+.section-title {
+  font-family: var(--font-head); font-size: 22px; font-weight: 700;
+  letter-spacing: 1px; display: flex; align-items: center; gap: 10px;
+}
+.section-title-line {
+  width: 4px; height: 22px;
+  background: linear-gradient(180deg, var(--accent), var(--accent2));
+  border-radius: 2px; box-shadow: 0 0 8px var(--accent);
+}
+
+/* ===== STAT CARDS ===== */
+.stats-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px; margin-bottom: 32px;
+}
+.stat-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 24px;
+  position: relative; overflow: hidden;
+  transform-style: preserve-3d;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  box-shadow: var(--shadow-3d);
+  cursor: pointer;
+}
+.stat-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+}
+[data-theme="light"] .stat-card::before {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent);
+}
+.stat-card::after {
+  content: ''; position: absolute; inset: 0; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, transparent 60%);
+  pointer-events: none;
+}
+.stat-card:hover {
+  transform: translateY(-8px) rotateX(4deg);
+  border-color: var(--border-glow);
+  box-shadow: 0 24px 70px rgba(0,0,0,0.2), 0 8px 24px rgba(13,143,255,0.15);
+}
+.stat-card-clickable-hint {
+  position: absolute; bottom: 10px; right: 14px;
+  font-family: var(--font-mono); font-size: 9px; color: var(--text-dim);
+  letter-spacing: 1px; text-transform: uppercase; opacity: 0;
+  transition: opacity 0.25s;
+}
+.stat-card:hover .stat-card-clickable-hint { opacity: 1; }
+.stat-card-bg {
+  position: absolute; bottom: -20px; right: -20px;
+  width: 120px; height: 120px; border-radius: 50%;
+  opacity: 0.07; filter: blur(20px);
+}
+[data-theme="light"] .stat-card-bg { opacity: 0.12; }
+.stat-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 12px; }
+.stat-value { font-family: var(--font-head); font-size: 40px; font-weight: 800; line-height: 1; margin-bottom: 8px; }
+.stat-delta { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); }
+.stat-icon { position: absolute; top: 20px; right: 20px; font-size: 28px; opacity: 0.6; }
+
+.c-info { color: var(--info); }
+.c-minor { color: var(--minor); }
+.c-med { color: var(--med); }
+.c-major { color: var(--danger); }
+.c-total { color: var(--accent2); }
+
+/* ===== CHART GRID ===== */
+.charts-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 20px; margin-bottom: 24px;
+}
+.chart-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 24px; position: relative; overflow: hidden;
+  box-shadow: var(--shadow-3d); transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+.chart-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+}
+[data-theme="light"] .chart-card::before {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent);
+}
+.chart-card:hover { transform: translateY(-4px); box-shadow: 0 20px 50px rgba(0,0,0,0.12), 0 4px 16px rgba(13,143,255,0.1); }
+.chart-card.wide { grid-column: 1 / -1; }
+.chart-title {
+  font-family: var(--font-head); font-size: 14px; font-weight: 600;
+  letter-spacing: 1px; color: var(--text-secondary); text-transform: uppercase;
+  margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
+}
+.chart-title-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent2); box-shadow: 0 0 8px var(--accent2); }
+.chart-canvas-wrap { position: relative; height: 260px; }
+
+/* ===== SEARCH & FILTER ===== */
+.search-bar { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+.input-wrap { position: relative; flex: 1; min-width: 200px; }
+.search-input {
+  width: 100%; padding: 13px 20px 13px 44px;
+  background: var(--input-bg); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text-primary);
+  font-family: var(--font-mono); font-size: 14px; letter-spacing: 1px;
+  transition: all 0.3s; outline: none;
+}
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,143,255,0.1); }
+.search-input::placeholder { color: var(--text-dim); }
+.input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 16px; color: var(--text-dim); }
+.select-input {
+  padding: 13px 40px 13px 16px;
+  background: var(--input-bg); border: 1px solid var(--border);
+  border-radius: 10px; color: var(--text-primary);
+  font-family: var(--font-head); font-size: 14px; font-weight: 600;
+  outline: none; cursor: pointer; transition: all 0.3s;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%237a9bc0' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; min-width: 160px;
+}
+.select-input:focus { border-color: var(--accent); }
+option { background: var(--bg-card); color: var(--text-primary); }
+
+/* ===== RESULTS META ===== */
+.results-meta {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 20px;
+  background: rgba(13,143,255,0.05); border: 1px solid rgba(13,143,255,0.15);
+  border-radius: 10px; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;
+}
+.results-meta-text { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+.results-meta-text span { color: var(--accent2); }
+
+/* ===== SIDE BREAKDOWN ===== */
+.side-breakdown { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.side-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px;
+  background: var(--bg-card2); border: 1px solid var(--border);
+  border-radius: 8px; font-family: var(--font-mono); font-size: 13px; transition: all 0.2s;
+}
+.side-chip:hover { border-color: var(--accent); }
+.side-chip-key { color: var(--text-secondary); }
+.side-chip-val { color: var(--accent2); font-weight: bold; }
+
+/* ===== TABLE ===== */
+.table-wrap {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-card);
+}
+.log-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 12px; }
+.log-table thead {
+  background: linear-gradient(180deg, rgba(13,143,255,0.12), rgba(13,143,255,0.04));
+  border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10;
+}
+[data-theme="light"] .log-table thead { background: linear-gradient(180deg, rgba(13,143,255,0.08), rgba(13,143,255,0.02)); }
+.log-table th {
+  padding: 14px 16px; text-align: left;
+  font-family: var(--font-head); font-size: 11px; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase; color: var(--text-secondary); white-space: nowrap;
+}
+.log-table td {
+  padding: 10px 16px; border-bottom: 1px solid var(--border);
+  color: var(--text-primary); vertical-align: middle; white-space: nowrap;
+}
+.log-table tr:last-child td { border-bottom: none; }
+.log-table tbody tr { transition: background 0.2s; cursor: pointer; }
+.log-table tbody tr:hover { background: var(--table-hover); }
+.serial-col { color: var(--text-dim); font-size: 11px; }
+.side-col { color: var(--accent2); font-weight: bold; }
+.date-col, .time-col { color: var(--text-secondary); }
+.pulsar-col { color: var(--info); }
+.code-col { color: var(--warn); font-weight: bold; letter-spacing: 1px; }
+.desc-col { color: var(--text-secondary); font-size: 11px; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Category badge */
+.cat-badge {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 6px;
+  font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+  border: 1px solid currentColor; font-family: var(--font-head);
+}
+.cat-INFO { color: var(--info); background: rgba(77,184,255,0.1); }
+.cat-MINOR { color: var(--minor); background: rgba(0,229,255,0.1); }
+.cat-MED { color: var(--med); background: rgba(255,179,0,0.1); }
+.cat-MAJOR { color: var(--danger); background: rgba(255,61,87,0.1); }
+
+/* ===== TOP ERRORS TABLE ===== */
+.top-errors { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow-card); }
+
+/* ===== EMPTY STATE ===== */
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 64px 24px; color: var(--text-dim); gap: 16px; }
+.empty-state-icon { font-size: 52px; opacity: 0.4; }
+.empty-state-text { font-family: var(--font-mono); font-size: 13px; letter-spacing: 2px; text-align: center; }
+
+/* ===== PAGINATION ===== */
+.pagination { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 20px; flex-wrap: wrap; }
+.page-btn {
+  padding: 8px 14px; background: var(--bg-card2); border: 1px solid var(--border);
+  border-radius: 8px; color: var(--text-secondary); font-family: var(--font-mono); font-size: 12px; cursor: pointer; transition: all 0.2s;
+}
+.page-btn:hover, .page-btn.active { border-color: var(--accent); color: var(--accent2); background: rgba(13,143,255,0.1); }
+.page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.page-info { font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); padding: 0 12px; }
+
+/* ===== MODAL ===== */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(4,8,16,0.85);
+  backdrop-filter: blur(8px); z-index: 2000;
+  display: none; align-items: center; justify-content: center; padding: 24px;
+}
+[data-theme="light"] .modal-overlay { background: rgba(200,220,240,0.7); }
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--modal-bg); border: 1px solid var(--border); border-radius: 20px;
+  padding: 40px; width: 100%; max-width: 480px;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,255,255,0.05);
+  animation: modalIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  position: relative; overflow: hidden;
+}
+.modal::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+@keyframes modalIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+.modal-title { font-family: var(--font-head); font-size: 22px; font-weight: 700; margin-bottom: 8px; color: var(--text-primary); }
+.modal-sub { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); margin-bottom: 28px; letter-spacing: 1px; }
+.modal-input {
+  width: 100%; padding: 14px 18px;
+  background: var(--bg-base); border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text-primary); font-family: var(--font-head); font-size: 16px; font-weight: 600;
+  outline: none; letter-spacing: 1px; margin-bottom: 24px; transition: all 0.3s;
+}
+.modal-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(13,143,255,0.1); }
+.modal-actions { display: flex; gap: 12px; justify-content: flex-end; }
+
+/* ===== LOADING ===== */
+.loading-bar { width: 100%; max-width: 400px; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; margin: 24px auto 0; display: none; }
+.loading-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 2px; animation: loading 1.5s ease-in-out infinite; }
+@keyframes loading { 0% { transform: translateX(-100%); } 50% { transform: translateX(0%); } 100% { transform: translateX(100%); } }
+
+/* ===== TOAST ===== */
+.toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 3000; display: flex; flex-direction: column; gap: 10px; }
+.toast {
+  display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-left: 3px solid var(--accent2); border-radius: 10px;
+  font-family: var(--font-head); font-size: 13px; font-weight: 600;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2); animation: toastIn 0.3s ease;
+  max-width: 340px;
+}
+@keyframes toastIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+.toast.success { border-left-color: var(--accent3); }
+.toast.error { border-left-color: var(--danger); }
+.toast.warn { border-left-color: var(--warn); }
+
+/* ===== DETAIL ROW ===== */
+.detail-expanded { background: rgba(13,143,255,0.04); border-top: 1px dashed var(--border); }
+.detail-expanded td { padding: 12px 16px 12px 32px !important; font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); white-space: normal; }
+
+/* ===== SIDE SUMMARY ===== */
+.side-summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.side-summary-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; text-align: center; transition: all 0.3s; box-shadow: var(--shadow-3d);
+}
+.side-summary-card:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 16px 40px rgba(0,0,0,0.12), 0 0 16px rgba(13,143,255,0.1); }
+.ssc-side { font-family: var(--font-head); font-size: 24px; font-weight: 800; color: var(--accent2); margin-bottom: 4px; }
+.ssc-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-dim); letter-spacing: 1px; }
+.ssc-count { font-family: var(--font-head); font-size: 18px; font-weight: 700; color: var(--text-primary); margin-top: 4px; }
+
+/* ===== PROGRESS BARS ===== */
+.progress-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.progress-label { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); width: 54px; flex-shrink: 0; }
+.progress-bar-wrap { flex: 1; height: 8px; background: var(--bg-base); border-radius: 4px; overflow: hidden; }
+.progress-bar-fill { height: 100%; border-radius: 4px; transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.progress-count { font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); width: 40px; text-align: right; flex-shrink: 0; }
+
+/* ===== NO DATA BAR ===== */
+.no-data-bar {
+  background: rgba(255,179,0,0.08); border: 1px solid rgba(255,179,0,0.2);
+  border-radius: 10px; padding: 16px 20px;
+  display: flex; align-items: center; gap: 12px; margin-bottom: 24px;
+  font-family: var(--font-head); font-size: 14px; font-weight: 600; color: var(--warn);
+}
+
+/* ===== FOOTER ===== */
+.footer {
+  text-align: center; padding: 24px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 11px; color: var(--text-dim); letter-spacing: 1px; margin-top: 40px;
+}
+
+/* ===== STAT DETAIL PAGE ===== */
+#page-statDetail {
+  display: none;
+}
+#page-statDetail.active { display: block; animation: fadeInUp 0.4s ease; }
+.detail-page-header {
+  display: flex; align-items: center; gap: 16px; margin-bottom: 24px; flex-wrap: wrap;
+}
+.detail-page-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 20px; border-radius: 30px;
+  font-family: var(--font-head); font-size: 18px; font-weight: 700;
+  border: 2px solid currentColor; letter-spacing: 1px;
+}
+.detail-stat-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px; margin-bottom: 28px;
+}
+.detail-stat-box {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 18px; text-align: center; box-shadow: var(--shadow-card);
+}
+.detail-stat-box-val { font-family: var(--font-head); font-size: 28px; font-weight: 800; margin-bottom: 4px; }
+.detail-stat-box-label { font-family: var(--font-mono); font-size: 10px; color: var(--text-secondary); letter-spacing: 1px; text-transform: uppercase; }
+.detail-charts-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 24px; }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .topbar { padding: 0 16px; }
+  .nav-tabs { padding: 0 8px; overflow-x: auto; }
+  .nav-tab { padding: 12px 14px; font-size: 11px; }
+  .page { padding: 16px; }
+  .charts-grid { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .drop-zone { padding: 36px 24px; }
+  .modal { padding: 28px 24px; }
+  .search-bar { flex-direction: column; }
+  .log-table { min-width: 800px; }
+  .table-wrap { overflow-x: auto; }
+  .theme-toggle span { display: none; }
+}
+
+/* 3D perspective */
+.perspective-wrap { perspective: 1000px; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div>
+      <div class="logo-text">Product Log Analyzer</div>
+      <span class="logo-sub">DIAGNOSTIC & ANALYSIS SYSTEM</span>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div id="totalBadge" style="display:none">0 RECORDS</div>
+    <div class="status-badge"><div class="status-dot"></div><span id="statusText">READY</span></div>
+    <div class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light theme">
+      <span id="themeLabel">🌙 DARK</span>
+      <div class="theme-toggle-track"><div class="theme-toggle-thumb"></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- NAV TABS -->
+<div class="nav-tabs" id="navTabs" style="display:none">
+  <button class="nav-tab active" onclick="showPage('dashboard')" id="tab-dashboard"><span class="tab-icon">📊</span> Dashboard</button>
+  <button class="nav-tab" onclick="showPage('errorCode')" id="tab-errorCode"><span class="tab-icon">🔍</span> Error Code Search</button>
+  <button class="nav-tab" onclick="showPage('category')" id="tab-category"><span class="tab-icon">🏷️</span> Category Filter</button>
+  <button class="nav-tab" onclick="showPage('allLogs')" id="tab-allLogs"><span class="tab-icon">📋</span> All Logs</button>
+</div>
+
+<div class="main">
+
+  <!-- UPLOAD PAGE -->
+  <div class="page active" id="page-upload">
+    <div class="upload-hero">
+      <div class="upload-hero-bg"></div>
+      <div class="upload-title">Product Log Analyzer</div>
+      <div class="upload-subtitle">Diagnostic & Analysis System · v3.0</div>
+      <div class="drop-zone" id="dropZone" onclick="document.getElementById('fileInput').click()">
+        <span class="drop-icon">📂</span>
+        <div class="drop-text">Drop Error Log File Here</div>
+        <div class="drop-sub">or click to browse · .txt / .log / .csv formats</div>
+        <div class="loading-bar" id="loadingBar"><div class="loading-bar-fill"></div></div>
+      </div>
+      <input type="file" id="fileInput" accept=".txt,.log,.csv" onchange="handleFileSelect(event)">
+      <div class="upload-btn-row">
+        <button class="btn btn-secondary" onclick="loadSavedData()">📁 Load Saved Session</button>
+        <button class="btn btn-danger btn-sm" onclick="clearAllData()">🗑 Clear Storage</button>
+      </div>
+      <div style="margin-top:32px;font-family:var(--font-mono);font-size:11px;color:var(--text-dim);text-align:center;line-height:2;">
+        FORMAT: [SERIAL] [SIDE] [DATE] [TIME] [PULSAR] , [ERROR CODE] , [CATEGORY]<br>:Error Description
+      </div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD PAGE -->
+  <div class="page" id="page-dashboard">
+    <div class="section-header">
+      <div class="section-title"><div class="section-title-line"></div> System Dashboard</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" onclick="document.getElementById('fileInput2').click()">📂 Load New File</button>
+        <input type="file" id="fileInput2" accept=".txt,.log,.csv" onchange="handleFileSelect(event)" style="display:none">
+        <button class="btn btn-export btn-sm" onclick="exportDashboardPDF()">📄 Export PDF</button>
+      </div>
+    </div>
+
+    <!-- STAT CARDS -->
+    <div class="stats-grid perspective-wrap" id="statsGrid">
+      <div class="stat-card" onclick="openStatDetail('total')">
+        <div class="stat-card-bg" style="background:var(--accent2)"></div>
+        <div class="stat-icon">⚡</div>
+        <div class="stat-label">Total Errors</div>
+        <div class="stat-value c-total" id="s-total">0</div>
+        <div class="stat-delta" id="s-sides">0 Sides</div>
+        <div class="stat-card-clickable-hint">VIEW DETAILS →</div>
+      </div>
+      <div class="stat-card" onclick="openStatDetail('INFO')">
+        <div class="stat-card-bg" style="background:var(--info)"></div>
+        <div class="stat-icon">ℹ️</div>
+        <div class="stat-label">INFO</div>
+        <div class="stat-value c-info" id="s-info">0</div>
+        <div class="stat-delta" id="s-info-pct">0%</div>
+        <div class="stat-card-clickable-hint">VIEW DETAILS →</div>
+      </div>
+      <div class="stat-card" onclick="openStatDetail('MINOR')">
+        <div class="stat-card-bg" style="background:var(--minor)"></div>
+        <div class="stat-icon">⚠️</div>
+        <div class="stat-label">MINOR</div>
+        <div class="stat-value c-minor" id="s-minor">0</div>
+        <div class="stat-delta" id="s-minor-pct">0%</div>
+        <div class="stat-card-clickable-hint">VIEW DETAILS →</div>
+      </div>
+      <div class="stat-card" onclick="openStatDetail('MED')">
+        <div class="stat-card-bg" style="background:var(--med)"></div>
+        <div class="stat-icon">🔶</div>
+        <div class="stat-label">MED</div>
+        <div class="stat-value c-med" id="s-med">0</div>
+        <div class="stat-delta" id="s-med-pct">0%</div>
+        <div class="stat-card-clickable-hint">VIEW DETAILS →</div>
+      </div>
+      <div class="stat-card" onclick="openStatDetail('MAJOR')">
+        <div class="stat-card-bg" style="background:var(--danger)"></div>
+        <div class="stat-icon">🚨</div>
+        <div class="stat-label">MAJOR</div>
+        <div class="stat-value c-major" id="s-major">0</div>
+        <div class="stat-delta" id="s-major-pct">0%</div>
+        <div class="stat-card-clickable-hint">VIEW DETAILS →</div>
+      </div>
+    </div>
+
+    <!-- CHARTS ROW 1 -->
+    <div class="charts-grid" id="dashboardCharts">
+      <div class="chart-card">
+        <div class="chart-title"><div class="chart-title-dot"></div> Error Category Distribution</div>
+        <div class="chart-canvas-wrap"><canvas id="catPieChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><div class="chart-title-dot" style="background:var(--accent3)"></div> Errors Per Side</div>
+        <div class="chart-canvas-wrap"><canvas id="sideBarChart"></canvas></div>
+      </div>
+      <div class="chart-card wide">
+        <div class="chart-title"><div class="chart-title-dot" style="background:var(--warn)"></div> Category Breakdown By Side</div>
+        <div class="chart-canvas-wrap" style="height:300px"><canvas id="stackedBarChart"></canvas></div>
+      </div>
+      <div class="chart-card wide">
+        <div class="chart-title"><div class="chart-title-dot" style="background:var(--danger)"></div> Top 10 Error Codes</div>
+        <div class="chart-canvas-wrap" style="height:320px"><canvas id="topCodesChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- SIDE SUMMARY -->
+    <div class="section-header" style="margin-top:8px">
+      <div class="section-title"><div class="section-title-line"></div> Side Summary</div>
+    </div>
+    <div class="side-summary-grid" id="sideSummaryGrid"></div>
+
+    <!-- CATEGORY PROGRESS + TOP CODES TABLE -->
+    <div class="charts-grid">
+      <div class="chart-card">
+        <div class="chart-title"><div class="chart-title-dot" style="background:var(--minor)"></div> Category Severity Index</div>
+        <div id="catProgressBars" style="padding-top:8px"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><div class="chart-title-dot" style="background:var(--warn)"></div> Top Error Codes (Table)</div>
+        <div style="overflow-x:auto;max-height:260px;overflow-y:auto">
+          <table class="log-table" id="topCodesTable">
+            <thead><tr><th>Rank</th><th>Error Code</th><th>Count</th><th>Category</th></tr></thead>
+            <tbody id="topCodesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">Product Log Analyzer · Diagnostic & Analysis System · Powered by IndexedDB Storage</div>
+  </div>
+
+  <!-- STAT DETAIL PAGE -->
+  <div class="page" id="page-statDetail">
+    <div class="detail-page-header">
+      <button class="btn btn-back btn-sm" onclick="backToDashboard()">← Back to Dashboard</button>
+      <div id="detailPageBadge" class="detail-page-badge">ALL RECORDS</div>
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-secondary)" id="detailPageSubtitle"></div>
+    </div>
+
+    <div class="detail-stat-summary" id="detailStatSummary"></div>
+
+    <div class="detail-charts-row" id="detailChartsRow">
+      <div class="chart-card">
+        <div class="chart-title"><div class="chart-title-dot"></div> <span id="detailChartTitle1">Distribution by Side</span></div>
+        <div class="chart-canvas-wrap"><canvas id="detailChart1"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title"><div class="chart-title-dot" style="background:var(--warn)"></div> <span id="detailChartTitle2">Top Error Codes</span></div>
+        <div class="chart-canvas-wrap"><canvas id="detailChart2"></canvas></div>
+      </div>
+    </div>
+
+    <div class="section-header">
+      <div class="section-title"><div class="section-title-line"></div> <span id="detailTableTitle">Records</span></div>
+      <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-secondary)" id="detailTableMeta"></div>
+    </div>
+
+    <div class="table-wrap" style="overflow-x:auto;max-height:480px;overflow-y:auto">
+      <table class="log-table">
+        <thead><tr><th>#</th><th>Serial</th><th>Side</th><th>Date</th><th>Time</th><th>Pulsar</th><th>Code</th><th>Category</th><th>Description</th></tr></thead>
+        <tbody id="detailTableBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="detailPagination"></div>
+  </div>
+
+  <!-- ERROR CODE PAGE -->
+  <div class="page" id="page-errorCode">
+    <div class="section-header">
+      <div class="section-title"><div class="section-title-line"></div> Error Code Search</div>
+      <button class="btn btn-export btn-sm" onclick="exportAnalysisPDF('errorCode')">📄 Export PDF</button>
+    </div>
+    <div class="search-bar">
+      <div class="input-wrap">
+        <span class="input-icon">🔢</span>
+        <input class="search-input" type="text" id="codeInput" placeholder="Enter error code (e.g. 6081)" oninput="searchByCode()">
+      </div>
+      <button class="btn btn-primary" onclick="searchByCode()">🔍 Search</button>
+      <button class="btn btn-secondary" onclick="clearCodeSearch()">✕ Clear</button>
+    </div>
+    <div id="codeResultsWrap" style="display:none">
+      <div class="results-meta" id="codeResultsMeta"></div>
+      <div class="side-breakdown" id="codeSideBreakdown"></div>
+      <div class="table-wrap" style="overflow-x:auto;max-height:500px;overflow-y:auto">
+        <table class="log-table" id="codeTable">
+          <thead><tr><th>#</th><th>Serial</th><th>Side</th><th>Date</th><th>Time</th><th>Pulsar</th><th>Code</th><th>Category</th><th>Description</th></tr></thead>
+          <tbody id="codeTableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="codePagination"></div>
+    </div>
+    <div id="codeEmpty" class="empty-state">
+      <div class="empty-state-icon">🔍</div>
+      <div class="empty-state-text">ENTER AN ERROR CODE TO SEARCH<br>RESULTS WILL APPEAR HERE</div>
+    </div>
+  </div>
+
+  <!-- CATEGORY PAGE -->
+  <div class="page" id="page-category">
+    <div class="section-header">
+      <div class="section-title"><div class="section-title-line"></div> Category Filter</div>
+      <button class="btn btn-export btn-sm" onclick="exportAnalysisPDF('category')">📄 Export PDF</button>
+    </div>
+    <div class="search-bar">
+      <select class="select-input" id="catSelect" onchange="filterByCategory()">
+        <option value="">— Select Category —</option>
+        <option value="INFO">ℹ️ INFO</option>
+        <option value="MINOR">⚠️ MINOR</option>
+        <option value="MED">🔶 MED</option>
+        <option value="MAJOR">🚨 MAJOR</option>
+      </select>
+      <div class="input-wrap" style="max-width:300px">
+        <span class="input-icon">🔍</span>
+        <input class="search-input" type="text" id="catCodeFilter" placeholder="Filter by error code..." oninput="filterByCategory()">
+      </div>
+      <div class="input-wrap" style="max-width:240px">
+        <span class="input-icon">🔀</span>
+        <input class="search-input" type="text" id="catSideFilter" placeholder="Filter by side..." oninput="filterByCategory()">
+      </div>
+      <button class="btn btn-secondary" onclick="clearCatFilter()">✕ Clear</button>
+    </div>
+    <div id="catResultsWrap" style="display:none">
+      <div class="results-meta" id="catResultsMeta"></div>
+      <div class="side-breakdown" id="catSideBreakdown"></div>
+      <div class="table-wrap" style="overflow-x:auto;max-height:520px;overflow-y:auto">
+        <table class="log-table" id="catTable">
+          <thead><tr><th>#</th><th>Serial</th><th>Side</th><th>Date</th><th>Time</th><th>Pulsar</th><th>Code</th><th>Category</th><th>Description</th></tr></thead>
+          <tbody id="catTableBody"></tbody>
+        </table>
+      </div>
+      <div class="pagination" id="catPagination"></div>
+    </div>
+    <div id="catEmpty" class="empty-state">
+      <div class="empty-state-icon">🏷️</div>
+      <div class="empty-state-text">SELECT A CATEGORY TO FILTER LOGS<br>USE ADDITIONAL FILTERS TO NARROW DOWN</div>
+    </div>
+  </div>
+
+  <!-- ALL LOGS PAGE -->
+  <div class="page" id="page-allLogs">
+    <div class="section-header">
+      <div class="section-title"><div class="section-title-line"></div> All Logs</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm" onclick="exportAllCSV()">💾 Export CSV</button>
+        <button class="btn btn-export btn-sm" onclick="exportAnalysisPDF('all')">📄 Export PDF</button>
+      </div>
+    </div>
+    <div class="search-bar">
+      <div class="input-wrap">
+        <span class="input-icon">🔍</span>
+        <input class="search-input" type="text" id="allSearch" placeholder="Search serial, side, code, description..." oninput="filterAllLogs()">
+      </div>
+      <select class="select-input" id="allCatFilter" onchange="filterAllLogs()">
+        <option value="">All Categories</option>
+        <option value="INFO">INFO</option>
+        <option value="MINOR">MINOR</option>
+        <option value="MED">MED</option>
+        <option value="MAJOR">MAJOR</option>
+      </select>
+    </div>
+    <div class="results-meta" id="allResultsMeta"><span class="results-meta-text">Loading...</span></div>
+    <div class="table-wrap" style="overflow-x:auto;max-height:560px;overflow-y:auto">
+      <table class="log-table">
+        <thead><tr><th>#</th><th>Serial</th><th>Side</th><th>Date</th><th>Time</th><th>Pulsar</th><th>Code</th><th>Category</th><th>Description</th></tr></thead>
+        <tbody id="allLogsBody"></tbody>
+      </table>
+    </div>
+    <div class="pagination" id="allPagination"></div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- PDF MODAL -->
+<div class="modal-overlay" id="pdfModal">
+  <div class="modal">
+    <div class="modal-title">📄 Export to PDF</div>
+    <div class="modal-sub">ENTER PRODUCT NAME FOR REPORT HEADER</div>
+    <input class="modal-input" type="text" id="productNameInput" placeholder="e.g. Product Unit #01 — Line A" maxlength="80">
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closePdfModal()">Cancel</button>
+      <button class="btn btn-export" onclick="confirmPdfExport()">📄 Generate PDF</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ===== THEME =====
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('themeLabel').textContent = isDark ? '☀️ LIGHT' : '🌙 DARK';
+  localStorage.setItem('pla-theme', isDark ? 'light' : 'dark');
+  // Rebuild charts with new colours if data loaded
+  if (logData.length) buildDashboard();
+}
+
+(function initTheme() {
+  const saved = localStorage.getItem('pla-theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  document.addEventListener('DOMContentLoaded', () => {
+    const lbl = document.getElementById('themeLabel');
+    if (lbl) lbl.textContent = saved === 'light' ? '☀️ LIGHT' : '🌙 DARK';
+  });
+})();
+
+function getThemeColors() {
+  const light = document.documentElement.getAttribute('data-theme') === 'light';
+  return {
+    grid: light ? 'rgba(180,200,220,0.5)' : 'rgba(26,45,74,0.5)',
+    tick: light ? '#4a6680' : '#7a9bc0',
+    legend: light ? '#4a6680' : '#7a9bc0',
+  };
+}
+
+// ===== GLOBAL =====
+let logData = [];
+let currentPdfType = '';
+let currentCodePage = 1, currentCatPage = 1, currentAllPage = 1, currentDetailPage = 1;
+const PAGE_SIZE = 50;
+let charts = {};
+let detailCurrentData = [];
+let currentDetailType = '';
+
+// ===== INDEXEDDB =====
+const DB_NAME = 'ePulserLogDB', DB_VERSION = 2;
+let db = null;
+
+async function initDB() {
+  return new Promise(resolve => {
+    try {
+      const req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = e => {
+        const d = e.target.result;
+        if (!d.objectStoreNames.contains('logs')) d.createObjectStore('logs', { keyPath: 'id', autoIncrement: true });
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'key' });
+      };
+      req.onsuccess = e => { db = e.target.result; resolve(db); };
+      req.onerror = req.onblocked = () => { db = null; resolve(null); };
+    } catch(e) { db = null; resolve(null); }
+  });
+}
+async function saveLogsDB(records) {
+  if (!db) return;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['logs','meta'], 'readwrite');
+    tx.objectStore('logs').clear();
+    records.forEach(r => tx.objectStore('logs').add(r));
+    tx.objectStore('meta').put({ key:'lastSaved', value: new Date().toISOString() });
+    tx.objectStore('meta').put({ key:'count', value: records.length });
+    tx.oncomplete = resolve; tx.onerror = e => reject(e.target.error);
+  });
+}
+async function loadLogsDB() {
+  if (!db) return [];
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('logs','readonly');
+    const req = tx.objectStore('logs').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+async function clearDB() {
+  if (!db) return;
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['logs','meta'], 'readwrite');
+    tx.objectStore('logs').clear(); tx.objectStore('meta').clear();
+    tx.oncomplete = resolve; tx.onerror = e => reject(e.target.error);
+  });
+}
+
+// ===== PARSER =====
+const LOG_LINE_RE = /^\s*(\d+)\s+((?:All\s+Pump|Side\s+\w+))\s+(\d{1,2}\/\d{2}\/\d{2,4})\s+(\d{2}:\d{2}:\d{2})\s+(\S+)\s+(\d+)\s+(INFO|MINOR|MED|MAJOR|CRITICAL|CRIT|WARNING|WARN|ERROR|ERR|FAULT)\s*:(.*)$/i;
+
+function normCategory(cat) {
+  const c = (cat||'').toUpperCase().trim();
+  if (c==='INFO') return 'INFO';
+  if (c==='MINOR') return 'MINOR';
+  if (['MED','MEDIUM','WARNING','WARN'].includes(c)) return 'MED';
+  if (['MAJOR','CRITICAL','CRIT','ERROR','ERR','FAULT'].includes(c)) return 'MAJOR';
+  return c || 'UNKNOWN';
+}
+
+function parseLogFile(text) {
+  const lines = text.replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');
+  const records = [];
+  for (let i=0; i<lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim()) continue;
+    const m = LOG_LINE_RE.exec(line);
+    if (!m) continue;
+    const [, serial, sideRaw, date, time, pulsar, code, catRaw, descRaw] = m;
+    const side = /^all\s+pump$/i.test(sideRaw.trim()) ? 'All Pump' : sideRaw.trim().replace(/^Side\s*/i, '');
+    records.push({ serial: serial.trim(), side, date: date.trim(), time: time.trim(), pulsar: pulsar.trim(), code: code.trim(), category: normCategory(catRaw), description: descRaw.trim() });
+  }
+  return records;
+}
+
+// ===== FILE HANDLING =====
+async function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  showLoading(true); showStatus('PARSING...');
+  setTimeout(async () => {
+    try {
+      const text = await readFile(file);
+      if (!text || !text.trim()) { showToast('⚠️ File is empty.','warn'); showLoading(false); showStatus('READY'); return; }
+      const records = parseLogFile(text);
+      if (records.length === 0) {
+        const firstLine = text.replace(/\r/g,'').split('\n').find(l=>l.trim()) || '';
+        showToast(`⚠️ No records parsed. First line: "${firstLine.slice(0,100)}"`, 'warn');
+        showLoading(false); showStatus('READY'); return;
+      }
+      logData = records;
+      try { await saveLogsDB(records); } catch(dbErr) {}
+      showLoading(false); activateApp();
+      showToast(`✅ Loaded ${records.length} log entries from "${file.name}"`, 'success');
+    } catch(e) { showToast('❌ Error reading file: '+e.message,'error'); showLoading(false); showStatus('ERROR'); }
+  }, 100);
+}
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => resolve(e.target.result);
+    reader.onerror = () => reject(new Error('File read failed'));
+    reader.readAsText(file);
+  });
+}
+async function loadSavedData() {
+  try {
+    const records = await loadLogsDB();
+    if (records.length === 0) { showToast('No saved session found.','warn'); return; }
+    logData = records; activateApp();
+    showToast(`📁 Loaded ${records.length} entries from saved session`, 'success');
+  } catch(e) { showToast('Could not load saved data: '+e.message,'error'); }
+}
+async function clearAllData() {
+  if (!confirm('Clear all stored log data?')) return;
+  await clearDB(); logData = [];
+  showToast('🗑 Storage cleared','success'); location.reload();
+}
+
+// ===== APP ACTIVATE =====
+function activateApp() {
+  document.getElementById('navTabs').style.display = 'flex';
+  document.getElementById('totalBadge').style.display = 'block';
+  document.getElementById('totalBadge').textContent = logData.length + ' RECORDS';
+  showStatus('ACTIVE · ' + logData.length + ' ENTRIES');
+  showPage('dashboard');
+  buildDashboard();
+  filterAllLogs();
+}
+
+// ===== NAV =====
+function showPage(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  const pageEl = document.getElementById('page-' + page);
+  if (pageEl) pageEl.classList.add('active');
+  const tabEl = document.getElementById('tab-' + page);
+  if (tabEl) tabEl.classList.add('active');
+  if (page === 'upload') document.getElementById('navTabs').style.display = 'none';
+}
+
+// ===== STAT DETAIL PAGE =====
+function openStatDetail(type) {
+  currentDetailType = type;
+  currentDetailPage = 1;
+
+  const catColors = { INFO: '#4db8ff', MINOR: '#00e5ff', MED: '#ffb300', MAJOR: '#ff3d57' };
+  const catEmoji  = { INFO: 'ℹ️', MINOR: '⚠️', MED: '🔶', MAJOR: '🚨', total: '⚡' };
+
+  let data, label, color, badgeClass;
+  if (type === 'total') {
+    data = logData; label = 'ALL RECORDS'; color = 'var(--accent2)'; badgeClass = 'c-total';
+  } else {
+    data = logData.filter(r => r.category === type);
+    label = type; color = catColors[type] || 'var(--accent2)'; badgeClass = 'c-' + type.toLowerCase();
+  }
+  detailCurrentData = data;
+
+  // Badge
+  const badge = document.getElementById('detailPageBadge');
+  badge.textContent = (catEmoji[type]||'📊') + ' ' + label;
+  badge.style.color = color; badge.style.borderColor = color;
+  document.getElementById('detailPageSubtitle').textContent = `${data.length} records · Click any row to expand details`;
+
+  // Summary boxes
+  const sides = {}, codes = {}, cats = {};
+  data.forEach(r => {
+    sides[r.side] = (sides[r.side]||0)+1;
+    codes[r.code] = (codes[r.code]||0)+1;
+    cats[r.category] = (cats[r.category]||0)+1;
+  });
+  const topCode = Object.entries(codes).sort((a,b)=>b[1]-a[1])[0];
+  const topSide = Object.entries(sides).sort((a,b)=>b[1]-a[1])[0];
+
+  const summaryBoxes = [
+    { val: data.length.toLocaleString(), label: 'Total Records', color },
+    { val: topCode ? topCode[0] : '—', label: 'Most Common Code', color: 'var(--danger)' },
+  ];
+  document.getElementById('detailStatSummary').innerHTML = summaryBoxes.map(b =>
+    `<div class="detail-stat-box">
+      <div class="detail-stat-box-val" style="color:${b.color}">${b.val}</div>
+      <div class="detail-stat-box-label">${b.label}</div>
+    </div>`
+  ).join('');
+
+  // Charts
+  destroyChart('detailChart1'); destroyChart('detailChart2');
+  const tc = getThemeColors();
+
+  // Chart 1: Errors by Side
+  const sideLabels = Object.keys(sides).sort();
+  const sideData = sideLabels.map(s => sides[s]);
+  const ctx1 = document.getElementById('detailChart1').getContext('2d');
+  charts.detailChart1 = new Chart(ctx1, {
+    type: 'bar',
+    data: {
+      labels: sideLabels.map(s => 'Side '+s),
+      datasets: [{ label: 'Errors', data: sideData, backgroundColor: color+'99', borderColor: color, borderWidth: 2, borderRadius: 6 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: tc.grid }, ticks: { color: tc.tick, font:{family:'Rajdhani'} } },
+        y: { grid: { color: tc.grid }, ticks: { color: tc.tick, font:{family:'Rajdhani'} } }
+      }
+    }
+  });
+  document.getElementById('detailChartTitle1').textContent = 'Distribution by Side';
+
+  // Chart 2: Top error codes for this filter
+  const topCodes = Object.entries(codes).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const ctx2 = document.getElementById('detailChart2').getContext('2d');
+  charts.detailChart2 = new Chart(ctx2, {
+    type: 'bar',
+    data: {
+      labels: topCodes.map(([c])=>c),
+      datasets: [{ label: 'Count', data: topCodes.map(([,v])=>v), backgroundColor: topCodes.map((_,i)=>`hsl(${200+i*8},75%,55%,0.75)`), borderColor: topCodes.map((_,i)=>`hsl(${200+i*8},75%,65%)`), borderWidth: 1, borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: tc.grid }, ticks: { color: tc.tick, font:{family:'Share Tech Mono'} } },
+        y: { grid: { color: tc.grid }, ticks: { color: '#ffb300', font:{family:'Share Tech Mono', size:11} } }
+      }
+    }
+  });
+  document.getElementById('detailChartTitle2').textContent = 'Top Error Codes';
+
+  // Table
+  document.getElementById('detailTableTitle').textContent = label + ' Records';
+  document.getElementById('detailTableMeta').textContent = `Showing ${data.length} records`;
+  renderDetailTable(data, 1);
+
+  // Show page
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-statDetail').classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function backToDashboard() {
+  destroyChart('detailChart1'); destroyChart('detailChart2');
+  showPage('dashboard');
+  const tabEl = document.getElementById('tab-dashboard');
+  if (tabEl) tabEl.classList.add('active');
+}
+
+function renderDetailTable(data, page) {
+  currentDetailPage = page;
+  const start = (page-1)*PAGE_SIZE;
+  const slice = data.slice(start, start+PAGE_SIZE);
+  document.getElementById('detailTableBody').innerHTML = slice.map((r,i) => `
+    <tr onclick="toggleDetailRow(this, ${start+i}, 'detail')">
+      <td class="serial-col">${start+i+1}</td>
+      <td class="serial-col">${r.serial}</td>
+      <td class="side-col">${r.side}</td>
+      <td class="date-col">${r.date}</td>
+      <td class="time-col">${r.time}</td>
+      <td class="pulsar-col">${r.pulsar}</td>
+      <td class="code-col">${r.code}</td>
+      <td><span class="cat-badge cat-${r.category}">${r.category}</span></td>
+      <td class="desc-col" title="${escHtml(r.description)}">${escHtml(r.description)||'—'}</td>
+    </tr>
+  `).join('');
+  buildPagination('detailPagination', data.length, page, 'detail');
+}
+
+// ===== DASHBOARD =====
+function buildDashboard() {
+  if (!logData.length) return;
+  const cats = { INFO:0, MINOR:0, MED:0, MAJOR:0, UNKNOWN:0 };
+  const sides = {}, codes = {}, sidesCat = {};
+  logData.forEach(r => {
+    cats[r.category] = (cats[r.category]||0)+1;
+    sides[r.side] = (sides[r.side]||0)+1;
+    codes[r.code] = (codes[r.code]||0)+1;
+    if (!sidesCat[r.side]) sidesCat[r.side] = { INFO:0, MINOR:0, MED:0, MAJOR:0 };
+    sidesCat[r.side][r.category] = (sidesCat[r.side][r.category]||0)+1;
+  });
+  const total = logData.length;
+
+  // Stats
+  document.getElementById('s-total').textContent = total.toLocaleString();
+  document.getElementById('s-sides').textContent = Object.keys(sides).length + ' Sides';
+  document.getElementById('s-info').textContent  = (cats.INFO||0).toLocaleString();
+  document.getElementById('s-info-pct').textContent   = pct(cats.INFO, total);
+  document.getElementById('s-minor').textContent = (cats.MINOR||0).toLocaleString();
+  document.getElementById('s-minor-pct').textContent  = pct(cats.MINOR, total);
+  document.getElementById('s-med').textContent   = (cats.MED||0).toLocaleString();
+  document.getElementById('s-med-pct').textContent    = pct(cats.MED, total);
+  document.getElementById('s-major').textContent = (cats.MAJOR||0).toLocaleString();
+  document.getElementById('s-major-pct').textContent  = pct(cats.MAJOR, total);
+
+  buildCatPie(cats);
+  buildSideBar(sides);
+  buildStackedBar(sidesCat);
+  buildTopCodesChart(codes);
+
+  // Side summary cards
+  const ssg = document.getElementById('sideSummaryGrid');
+  ssg.innerHTML = Object.entries(sides).sort((a,b)=>b[1]-a[1]).map(([s,c]) =>
+    `<div class="side-summary-card"><div class="ssc-side">Side ${s}</div><div class="ssc-label">TOTAL ERRORS</div><div class="ssc-count">${c}</div></div>`
+  ).join('');
+
+  // Category progress bars
+  const cpb = document.getElementById('catProgressBars');
+  const catColors = { INFO:'#4db8ff', MINOR:'#00e5ff', MED:'#ffb300', MAJOR:'#ff3d57', UNKNOWN:'#7a9bc0' };
+  cpb.innerHTML = Object.entries(cats).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([cat,cnt]) => {
+    const w = total > 0 ? (cnt/total*100).toFixed(1) : 0;
+    return `<div class="progress-row">
+      <div class="progress-label">${cat}</div>
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" style="width:${w}%;background:${catColors[cat]||'#7a9bc0'}"></div></div>
+      <div class="progress-count">${cnt}</div>
+    </div>`;
+  }).join('');
+
+  // Top codes table
+  const sortedCodes = Object.entries(codes).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const codeCategory = {};
+  logData.forEach(r => { codeCategory[r.code] = r.category; });
+  document.getElementById('topCodesBody').innerHTML = sortedCodes.map(([code,cnt],i) => {
+    const cat = codeCategory[code]||'';
+    return `<tr onclick="quickSearchCode('${code}')">
+      <td style="color:var(--text-dim)">${i+1}</td>
+      <td class="code-col">${code}</td>
+      <td style="color:var(--accent2);font-weight:700">${cnt}</td>
+      <td><span class="cat-badge cat-${cat}">${cat}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function quickSearchCode(code) {
+  showPage('errorCode');
+  document.getElementById('codeInput').value = code;
+  searchByCode();
+}
+function pct(val, total) { if (!total) return '0%'; return ((val||0)/total*100).toFixed(1)+'%'; }
+
+// ===== CHARTS =====
+function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function buildCatPie(cats) {
+  destroyChart('catPie');
+  const tc = getThemeColors();
+  const ctx = document.getElementById('catPieChart').getContext('2d');
+  const labels = ['INFO','MINOR','MED','MAJOR'].filter(c => cats[c]>0);
+  const data = labels.map(l => cats[l]);
+  const colors = { INFO:'#4db8ff', MINOR:'#00e5ff', MED:'#ffb300', MAJOR:'#ff3d57' };
+  charts.catPie = new Chart(ctx, {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data, backgroundColor: labels.map(l=>colors[l]+'cc'), borderColor: labels.map(l=>colors[l]), borderWidth: 2, hoverOffset: 8 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, cutout: '65%',
+      plugins: { legend: { position:'right', labels: { color: tc.legend, font:{family:'Rajdhani',size:12}, padding:12 } } }
+    }
+  });
+}
+
+function buildSideBar(sides) {
+  destroyChart('sideBar');
+  const tc = getThemeColors();
+  const ctx = document.getElementById('sideBarChart').getContext('2d');
+  const labels = Object.keys(sides).sort();
+  charts.sideBar = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: labels.map(l=>'Side '+l), datasets: [{ label:'Errors', data: labels.map(l=>sides[l]), backgroundColor:'rgba(0,212,255,0.3)', borderColor:'#00d4ff', borderWidth:2, borderRadius:6, hoverBackgroundColor:'rgba(0,212,255,0.5)' }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { x:{ grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'Rajdhani'}} }, y:{ grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'Rajdhani'}} } },
+      plugins: { legend:{display:false} }
+    }
+  });
+}
+
+function buildStackedBar(sidesCat) {
+  destroyChart('stackedBar');
+  const tc = getThemeColors();
+  const ctx = document.getElementById('stackedBarChart').getContext('2d');
+  const sides = Object.keys(sidesCat).sort();
+  const catCols = { INFO:'#4db8ff', MINOR:'#00e5ff', MED:'#ffb300', MAJOR:'#ff3d57' };
+  const datasets = ['INFO','MINOR','MED','MAJOR'].map(cat => ({
+    label: cat, data: sides.map(s=>sidesCat[s][cat]||0),
+    backgroundColor: catCols[cat]+'bb', borderColor: catCols[cat], borderWidth:1, borderRadius:4
+  }));
+  charts.stackedBar = new Chart(ctx, {
+    type: 'bar',
+    data: { labels: sides.map(s=>'Side '+s), datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        x: { stacked:true, grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'Rajdhani'}} },
+        y: { stacked:true, grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'Rajdhani'}} }
+      },
+      plugins: { legend:{ labels:{color:tc.legend,font:{family:'Rajdhani',size:12}} } }
+    }
+  });
+}
+
+function buildTopCodesChart(codes) {
+  destroyChart('topCodes');
+  const tc = getThemeColors();
+  const ctx = document.getElementById('topCodesChart').getContext('2d');
+  const sorted = Object.entries(codes).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  charts.topCodes = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: sorted.map(([c])=>c),
+      datasets: [{ label:'Occurrences', data: sorted.map(([,v])=>v), backgroundColor: sorted.map((_,i)=>`hsl(${200+i*8},80%,55%,0.7)`), borderColor: sorted.map((_,i)=>`hsl(${200+i*8},80%,65%)`), borderWidth:1, borderRadius:4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis:'y',
+      plugins: { legend:{display:false} },
+      scales: {
+        x: { grid:{color:tc.grid}, ticks:{color:tc.tick,font:{family:'Share Tech Mono'}} },
+        y: { grid:{color:tc.grid}, ticks:{color:'#ffb300',font:{family:'Share Tech Mono',size:11}} }
+      }
+    }
+  });
+}
+
+// ===== SEARCH / FILTER =====
+let codeCurrentData = [];
+function searchByCode() {
+  const q = document.getElementById('codeInput').value.trim();
+  if (!q) { clearCodeSearch(); return; }
+  codeCurrentData = logData.filter(r => r.code===q || r.code.includes(q));
+  currentCodePage = 1;
+  renderCodeResults(codeCurrentData, q);
+}
+function clearCodeSearch() {
+  document.getElementById('codeInput').value = '';
+  document.getElementById('codeResultsWrap').style.display = 'none';
+  document.getElementById('codeEmpty').style.display = 'flex';
+  codeCurrentData = [];
+}
+function renderCodeResults(filtered, q) {
+  if (!filtered.length) {
+    document.getElementById('codeResultsWrap').style.display = 'none';
+    document.getElementById('codeEmpty').style.display = 'flex';
+    document.getElementById('codeEmpty').innerHTML = `<div class="empty-state-icon">😶</div><div class="empty-state-text">NO RESULTS FOR CODE: ${q}</div>`;
+    return;
+  }
+  document.getElementById('codeEmpty').style.display = 'none';
+  document.getElementById('codeResultsWrap').style.display = 'block';
+  const sideCount = {};
+  filtered.forEach(r => sideCount[r.side]=(sideCount[r.side]||0)+1);
+  document.getElementById('codeSideBreakdown').innerHTML = Object.entries(sideCount).sort().map(([s,c]) =>
+    `<div class="side-chip"><span class="side-chip-key">Side ${s}</span><span class="side-chip-val">${c}</span></div>`
+  ).join('');
+  document.getElementById('codeResultsMeta').innerHTML =
+    `<span class="results-meta-text">Found <span>${filtered.length}</span> occurrences of code <span>${q}</span> across <span>${Object.keys(sideCount).length}</span> sides</span>`;
+  renderTablePage('codeTableBody','codePagination',filtered,currentCodePage,'code');
+}
+
+let catCurrentData = [];
+function filterByCategory() {
+  const cat = document.getElementById('catSelect').value;
+  const codeFilter = document.getElementById('catCodeFilter').value.trim().toLowerCase();
+  const sideFilter = document.getElementById('catSideFilter').value.trim().toLowerCase();
+  if (!cat && !codeFilter && !sideFilter) {
+    document.getElementById('catResultsWrap').style.display = 'none';
+    document.getElementById('catEmpty').style.display = 'flex';
+    catCurrentData = []; return;
+  }
+  let filtered = logData;
+  if (cat) filtered = filtered.filter(r => r.category===cat);
+  if (codeFilter) filtered = filtered.filter(r => r.code.toLowerCase().includes(codeFilter));
+  if (sideFilter) filtered = filtered.filter(r => r.side.toLowerCase().includes(sideFilter));
+  catCurrentData = filtered; currentCatPage = 1;
+  if (!filtered.length) {
+    document.getElementById('catResultsWrap').style.display = 'none';
+    document.getElementById('catEmpty').style.display = 'flex';
+    document.getElementById('catEmpty').innerHTML = `<div class="empty-state-icon">😶</div><div class="empty-state-text">NO RESULTS FOUND</div>`;
+    return;
+  }
+  document.getElementById('catEmpty').style.display = 'none';
+  document.getElementById('catResultsWrap').style.display = 'block';
+  const sideCount = {};
+  filtered.forEach(r => sideCount[r.side]=(sideCount[r.side]||0)+1);
+  document.getElementById('catSideBreakdown').innerHTML = Object.entries(sideCount).sort().map(([s,c]) =>
+    `<div class="side-chip"><span class="side-chip-key">Side ${s}</span><span class="side-chip-val">${c}</span></div>`
+  ).join('');
+  document.getElementById('catResultsMeta').innerHTML =
+    `<span class="results-meta-text">Showing <span>${filtered.length}</span> records${cat?` · Category: <span>${cat}</span>`:''}</span>`;
+  renderTablePage('catTableBody','catPagination',filtered,currentCatPage,'cat');
+}
+function clearCatFilter() {
+  document.getElementById('catSelect').value='';
+  document.getElementById('catCodeFilter').value='';
+  document.getElementById('catSideFilter').value='';
+  filterByCategory();
+}
+
+let allCurrentData = [];
+function filterAllLogs() {
+  const q = (document.getElementById('allSearch').value||'').trim().toLowerCase();
+  const cat = document.getElementById('allCatFilter').value;
+  let filtered = logData;
+  if (cat) filtered = filtered.filter(r=>r.category===cat);
+  if (q) filtered = filtered.filter(r => (r.serial+' '+r.side+' '+r.code+' '+r.description+' '+r.pulsar).toLowerCase().includes(q));
+  allCurrentData = filtered; currentAllPage = 1;
+  document.getElementById('allResultsMeta').innerHTML =
+    `<span class="results-meta-text">Showing <span>${filtered.length}</span> of <span>${logData.length}</span> records</span>`;
+  renderTablePage('allLogsBody','allPagination',filtered,currentAllPage,'all');
+}
+
+// ===== TABLE RENDERER =====
+function renderTablePage(tbodyId, paginId, data, page, paginType) {
+  const start = (page-1)*PAGE_SIZE;
+  const slice = data.slice(start, start+PAGE_SIZE);
+  document.getElementById(tbodyId).innerHTML = slice.map((r,i) => `
+    <tr onclick="toggleDetailRow(this, ${start+i}, '${paginType}')">
+      <td class="serial-col">${start+i+1}</td>
+      <td class="serial-col">${r.serial}</td>
+      <td class="side-col">${r.side}</td>
+      <td class="date-col">${r.date}</td>
+      <td class="time-col">${r.time}</td>
+      <td class="pulsar-col">${r.pulsar}</td>
+      <td class="code-col">${r.code}</td>
+      <td><span class="cat-badge cat-${r.category}">${r.category}</span></td>
+      <td class="desc-col" title="${escHtml(r.description)}">${escHtml(r.description)||'—'}</td>
+    </tr>
+  `).join('');
+  buildPagination(paginId, data.length, page, paginType);
+}
+
+function toggleDetailRow(row, idx, paginType) {
+  const next = row.nextElementSibling;
+  if (next && next.classList.contains('detail-expanded')) { next.remove(); return; }
+  let r;
+  if (paginType==='code') r = codeCurrentData[idx];
+  else if (paginType==='cat') r = catCurrentData[idx];
+  else if (paginType==='detail') r = detailCurrentData[idx];
+  else r = allCurrentData[idx];
+  if (!r) return;
+  const tr = document.createElement('tr');
+  tr.className = 'detail-expanded';
+  tr.innerHTML = `<td colspan="9">📝 ${escHtml(r.description)||'No description'} &nbsp;|&nbsp; 🔌 ${r.pulsar} &nbsp;|&nbsp; 📅 ${r.date} ${r.time}</td>`;
+  row.after(tr);
+}
+
+function buildPagination(paginId, total, current, paginType) {
+  const totalPages = Math.ceil(total/PAGE_SIZE);
+  if (totalPages<=1) { document.getElementById(paginId).innerHTML=''; return; }
+  const pages = [];
+  pages.push(`<button class="page-btn" onclick="goPage('${paginType}',1)" ${current===1?'disabled':''}>«</button>`);
+  pages.push(`<button class="page-btn" onclick="goPage('${paginType}',${current-1})" ${current===1?'disabled':''}>‹</button>`);
+  let start = Math.max(1, current-2), end = Math.min(totalPages, start+4);
+  start = Math.max(1, end-4);
+  for (let p=start; p<=end; p++) pages.push(`<button class="page-btn ${p===current?'active':''}" onclick="goPage('${paginType}',${p})">${p}</button>`);
+  pages.push(`<button class="page-btn" onclick="goPage('${paginType}',${current+1})" ${current===totalPages?'disabled':''}>›</button>`);
+  pages.push(`<button class="page-btn" onclick="goPage('${paginType}',${totalPages})" ${current===totalPages?'disabled':''}>»</button>`);
+  pages.push(`<span class="page-info">${current} / ${totalPages}</span>`);
+  document.getElementById(paginId).innerHTML = pages.join('');
+}
+
+function goPage(type, page) {
+  if (type==='code') { currentCodePage=page; renderTablePage('codeTableBody','codePagination',codeCurrentData,page,'code'); }
+  else if (type==='cat') { currentCatPage=page; renderTablePage('catTableBody','catPagination',catCurrentData,page,'cat'); }
+  else if (type==='all') { currentAllPage=page; renderTablePage('allLogsBody','allPagination',allCurrentData,page,'all'); }
+  else if (type==='detail') { renderDetailTable(detailCurrentData, page); }
+  window.scrollTo({ top: 120, behavior: 'smooth' });
+}
+
+// ===== DRAG & DROP =====
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFileSelect({ target: { files:[file], value:'' } });
+});
+
+// ===== PDF EXPORT =====
+let currentPdfType2 = '';
+function exportDashboardPDF() { currentPdfType = 'dashboard'; openPdfModal(); }
+function exportAnalysisPDF(type) { currentPdfType = type; openPdfModal(); }
+function openPdfModal() {
+  document.getElementById('pdfModal').classList.add('open');
+  document.getElementById('productNameInput').value = '';
+  setTimeout(() => document.getElementById('productNameInput').focus(), 100);
+}
+function closePdfModal() { document.getElementById('pdfModal').classList.remove('open'); }
+
+async function confirmPdfExport() {
+  const productName = document.getElementById('productNameInput').value.trim() || 'Product Log Analyzer';
+  closePdfModal();
+  showToast('⏳ Generating PDF...','info');
+  const { jsPDF } = window.jspdf;
+  if (currentPdfType === 'dashboard') await generateDashboardPDF(productName, jsPDF);
+  else await generateAnalysisPDF(productName, jsPDF, currentPdfType);
+}
+
+/* ========================================================
+   DASHBOARD PDF — captures all visible dashboard sections
+   ======================================================== */
+async function generateDashboardPDF(productName, jsPDF) {
+  try {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const pw = doc.internal.pageSize.getWidth();   // 297
+    const ph = doc.internal.pageSize.getHeight();  // 210
+    const m = 10; // margin
+
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+
+    // ── Colours ──────────────────────────────────────────
+    const BG       = isLight ? [245,248,252]  : [4, 8, 16];
+    const CARD     = isLight ? [255,255,255]  : [12,21,37];
+    const CARDBDR  = isLight ? [209,221,232]  : [26,45,74];
+    const HDRBG    = [13, 143, 255];
+    const TX_HEAD  = isLight ? [20,40,70]     : [200,220,255];
+    const TX_LABEL = isLight ? [80,100,130]   : [120,155,190];
+    const TX_DIM   = isLight ? [120,140,160]  : [60,90,120];
+    const TX_WHITE = [255,255,255];
+    const C_INFO   = [77,184,255];
+    const C_MINOR  = [0,229,255];
+    const C_MED    = [255,179,0];
+    const C_MAJOR  = [255,61,87];
+    const C_TOTAL  = [0,212,255];
+    const C_GREEN  = [0,255,157];
+
+    function fillPage() {
+      doc.setFillColor(...BG);
+      doc.rect(0, 0, pw, ph, 'F');
+    }
+    function addPageHeader(title) {
+      doc.setFillColor(...HDRBG);
+      doc.rect(0, 0, pw, 16, 'F');
+      doc.setTextColor(...TX_WHITE);
+      doc.setFontSize(12); doc.setFont('helvetica','bold');
+      doc.text('Product Log Analyzer — ' + title, m, 11);
+      doc.setFontSize(8); doc.setFont('helvetica','normal');
+      doc.text(`Product: ${productName}   |   ${new Date().toLocaleString()}`, pw - m, 11, { align:'right' });
+    }
+    function addPageFooter(pageNum) {
+      doc.setFillColor(...CARD);
+      doc.rect(0, ph-7, pw, 7, 'F');
+      doc.setTextColor(...TX_DIM);
+      doc.setFontSize(6.5); doc.setFont('helvetica','normal');
+      doc.text(`Page ${pageNum}  ·  Product Log Analyzer  ·  Diagnostic & Analysis System`, pw/2, ph-2.5, { align:'center' });
+    }
+    function cardBox(x, y, w, h) {
+      doc.setFillColor(...CARD);
+      doc.roundedRect(x, y, w, h, 2, 2, 'F');
+      doc.setDrawColor(...CARDBDR);
+      doc.roundedRect(x, y, w, h, 2, 2, 'S');
+    }
+
+    // ── Compute data ─────────────────────────────────────
+    const total = logData.length;
+    const cats  = { INFO:0, MINOR:0, MED:0, MAJOR:0 };
+    const sides  = {}, codes = {}, sidesCat = {};
+    logData.forEach(r => {
+      cats[r.category] = (cats[r.category]||0)+1;
+      sides[r.side] = (sides[r.side]||0)+1;
+      codes[r.code] = (codes[r.code]||0)+1;
+      if (!sidesCat[r.side]) sidesCat[r.side] = { INFO:0, MINOR:0, MED:0, MAJOR:0 };
+      sidesCat[r.side][r.category] = (sidesCat[r.side][r.category]||0)+1;
+    });
+    const codeCategory = {};
+    logData.forEach(r => { codeCategory[r.code] = r.category; });
+    const sideEntries   = Object.entries(sides).sort((a,b)=>b[1]-a[1]);
+    const topCodesArr   = Object.entries(codes).sort((a,b)=>b[1]-a[1]).slice(0,20);
+    const topCodes10    = topCodesArr.slice(0,10);
+    const pctFn = (v) => total ? ((v||0)/total*100).toFixed(1)+'%' : '0%';
+
+    // ============================================================
+    // PAGE 1 – Stats + Donut + Errors Per Side bar + Side Summary
+    // ============================================================
+    fillPage(); addPageHeader('Dashboard Report');
+
+    // ── STAT CARDS ───────────────────────────────────────────────
+    let y = 20;
+    const statItems = [
+      { label:'TOTAL RECORDS', val: total, color: C_TOTAL },
+      { label:'INFO',          val: cats.INFO||0,  color: C_INFO  },
+      { label:'MINOR',         val: cats.MINOR||0, color: C_MINOR },
+      { label:'MED',           val: cats.MED||0,   color: C_MED   },
+      { label:'MAJOR',         val: cats.MAJOR||0, color: C_MAJOR },
+      { label:'ACTIVE SIDES',  val: Object.keys(sides).length, color: C_GREEN },
+    ];
+    const cw = (pw - 2*m - (statItems.length-1)*3) / statItems.length;
+    statItems.forEach(({label,val,color}, i) => {
+      const x = m + i*(cw+3);
+      cardBox(x, y, cw, 22);
+      doc.setTextColor(...TX_LABEL); doc.setFontSize(6); doc.setFont('helvetica','normal');
+      doc.text(label, x+cw/2, y+7, { align:'center' });
+      doc.setTextColor(...color); doc.setFontSize(14); doc.setFont('helvetica','bold');
+      doc.text(String(val.toLocaleString()), x+cw/2, y+17, { align:'center' });
+    });
+    y += 26;
+
+    // ── ROW: Donut (left) + Errors per Side bar (right) ──────────
+    const rowH  = 70;
+    const halfW = (pw - 2*m - 4) / 2;
+    cardBox(m, y, halfW, rowH);
+    cardBox(m + halfW + 4, y, halfW, rowH);
+
+    // Donut title
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('ERROR CATEGORY DISTRIBUTION', m+4, y+7);
+    const cx = m + halfW/2 - 10;
+    const cy2 = y + rowH/2 + 4;
+    const donutR = 22, donutI = 14;
+    const catDataPie = ['INFO','MINOR','MED','MAJOR'].filter(c=>cats[c]>0);
+    let totalCat = catDataPie.reduce((a,c)=>a+(cats[c]||0),0);
+    let startAngle = -Math.PI/2;
+    const colMap = { INFO:C_INFO, MINOR:C_MINOR, MED:C_MED, MAJOR:C_MAJOR };
+    catDataPie.forEach(cat => {
+      const slice = (cats[cat]/totalCat) * 2 * Math.PI;
+      const endAngle = startAngle + slice;
+      const midAngle = startAngle + slice/2;
+      const x1o = cx + donutR * Math.cos(startAngle);
+      const y1o = cy2 + donutR * Math.sin(startAngle);
+      const x2o = cx + donutR * Math.cos(endAngle);
+      const y2o = cy2 + donutR * Math.sin(endAngle);
+      const x1i = cx + donutI * Math.cos(endAngle);
+      const y1i = cy2 + donutI * Math.sin(endAngle);
+      const x2i = cx + donutI * Math.cos(startAngle);
+      const y2i = cy2 + donutI * Math.sin(startAngle);
+      const large = slice > Math.PI ? 1 : 0;
+      doc.setFillColor(...colMap[cat]);
+      doc.lines([[x1o-cx,0],[0,0]], cx, cy2, [1,1], 'F', true);
+      // Use ellipse approximation for segments
+      doc.setFillColor(...colMap[cat]);
+      const pts = [];
+      const steps = Math.max(8, Math.round(slice/(Math.PI/16)));
+      for (let s=0;s<=steps;s++) {
+        const a = startAngle + (s/steps)*slice;
+        pts.push([cx + donutR*Math.cos(a), cy2 + donutR*Math.sin(a)]);
+      }
+      for (let s=steps;s>=0;s--) {
+        const a = startAngle + (s/steps)*slice;
+        pts.push([cx + donutI*Math.cos(a), cy2 + donutI*Math.sin(a)]);
+      }
+      if (pts.length>1) {
+        doc.setFillColor(...colMap[cat]);
+        doc.moveTo(pts[0][0], pts[0][1]);
+        for (let p=1;p<pts.length;p++) doc.lineTo ? null : null;
+        // Fallback: draw a filled arc wedge as triangle approximation
+      }
+      startAngle = endAngle;
+    });
+    // Draw donut as colored rectangles (legend style for PDF)
+    let legendY = y+12;
+    const donutBarW = 36, donutBarH = 6, donutBarX = m+4;
+    catDataPie.forEach(cat => {
+      const pctVal = pctFn(cats[cat]);
+      doc.setFillColor(...colMap[cat]);
+      doc.rect(donutBarX, legendY, donutBarW*(cats[cat]/totalCat||0), donutBarH, 'F');
+      doc.setFillColor(...CARDBDR); doc.rect(donutBarX, legendY, donutBarW, donutBarH, 'S');
+      doc.setTextColor(...colMap[cat]); doc.setFontSize(7.5); doc.setFont('helvetica','bold');
+      doc.text(cat, donutBarX+donutBarW+3, legendY+5);
+      doc.setTextColor(...TX_LABEL); doc.setFontSize(6.5); doc.setFont('helvetica','normal');
+      doc.text(`${cats[cat]||0}  (${pctVal})`, donutBarX+donutBarW+22, legendY+5);
+      legendY += 11;
+    });
+
+    // Errors per Side bar chart (right half)
+    const barChartX = m + halfW + 8;
+    const barChartW = halfW - 8;
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('ERRORS PER SIDE', barChartX, y+7);
+    if (sideEntries.length > 0) {
+      const maxSideVal = sideEntries[0][1];
+      const barAreaY = y+10, barAreaH = rowH-14, barAreaW = barChartW-16;
+      const barW = Math.max(4, Math.min(18, Math.floor(barAreaW / sideEntries.length) - 3));
+      sideEntries.slice(0,14).forEach(([s, c], i) => {
+        const bx = barChartX + 2 + i*(barAreaW/Math.min(sideEntries.length,14));
+        const bh = Math.max(1, (c/maxSideVal) * (barAreaH-10));
+        const by = barAreaY + barAreaH - bh - 2;
+        doc.setFillColor(0, 212, 255);
+        doc.roundedRect(bx, by, barW, bh, 1, 1, 'F');
+        doc.setTextColor(...TX_LABEL); doc.setFontSize(5.5); doc.setFont('helvetica','normal');
+        doc.text(s.length>4?s.slice(0,4):s, bx+barW/2, barAreaY+barAreaH, { align:'center' });
+        doc.setTextColor(0,212,255); doc.setFontSize(5.5);
+        doc.text(String(c), bx+barW/2, by-1, { align:'center' });
+      });
+    }
+    y += rowH + 5;
+
+    // ── SIDE SUMMARY ──────────────────────────────────────────────
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('SIDE SUMMARY', m, y+5);
+    y += 8;
+    const sscW = Math.min(32, (pw-2*m-(sideEntries.length-1)*3)/sideEntries.length);
+    sideEntries.forEach(([s,c], i) => {
+      const sx = m + i*(sscW+3);
+      cardBox(sx, y, sscW, 18);
+      doc.setTextColor(...C_TOTAL); doc.setFontSize(9); doc.setFont('helvetica','bold');
+      doc.text('Side '+s, sx+sscW/2, y+7, { align:'center' });
+      doc.setTextColor(...TX_LABEL); doc.setFontSize(5.5); doc.setFont('helvetica','normal');
+      doc.text('TOTAL ERRORS', sx+sscW/2, y+11, { align:'center' });
+      doc.setTextColor(...TX_HEAD); doc.setFontSize(8.5); doc.setFont('helvetica','bold');
+      doc.text(String(c), sx+sscW/2, y+16, { align:'center' });
+    });
+    y += 22;
+
+    addPageFooter(1);
+
+    // ============================================================
+    // PAGE 2 – Category Breakdown By Side (stacked) + Top 10 Error Codes (horizontal bar)
+    // ============================================================
+    doc.addPage();
+    fillPage(); addPageHeader('Category Breakdown & Top Error Codes');
+    y = 20;
+
+    // ── Category Breakdown stacked bar ───────────────────────────
+    const sideKeys = Object.keys(sidesCat).sort();
+    const cbH = 60;
+    cardBox(m, y, pw-2*m, cbH);
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('CATEGORY BREAKDOWN BY SIDE', m+4, y+7);
+
+    if (sideKeys.length > 0) {
+      const cbAreaX = m+4, cbAreaY = y+12, cbAreaW = pw-2*m-8, cbAreaH = cbH-16;
+      const maxStack = Math.max(...sideKeys.map(s => ['INFO','MINOR','MED','MAJOR'].reduce((a,c)=>a+(sidesCat[s][c]||0),0)));
+      const cbBarW = Math.max(4, Math.min(20, Math.floor(cbAreaW/sideKeys.length)-4));
+      const catOrder = ['INFO','MINOR','MED','MAJOR'];
+      sideKeys.forEach((s, i) => {
+        const bx = cbAreaX + i*(cbAreaW/sideKeys.length) + 2;
+        let stackY = cbAreaY + cbAreaH - 2;
+        catOrder.forEach(cat => {
+          const v = sidesCat[s][cat]||0;
+          if (!v) return;
+          const bh = Math.max(0.5, (v/maxStack)*cbAreaH);
+          stackY -= bh;
+          doc.setFillColor(...colMap[cat]);
+          doc.rect(bx, stackY, cbBarW, bh, 'F');
+        });
+        doc.setTextColor(...TX_LABEL); doc.setFontSize(5.5); doc.setFont('helvetica','normal');
+        doc.text(s.length>5?s.slice(0,5):s, bx+cbBarW/2, cbAreaY+cbAreaH+2, { align:'center' });
+      });
+      // Legend
+      let legX = m + 4;
+      catOrder.forEach(cat => {
+        doc.setFillColor(...colMap[cat]); doc.rect(legX, y+cbH-7, 7, 4, 'F');
+        doc.setTextColor(...TX_LABEL); doc.setFontSize(6); doc.text(cat, legX+9, y+cbH-4);
+        legX += 30;
+      });
+    }
+    y += cbH + 5;
+
+    // ── Top 10 Error Codes horizontal bar ────────────────────────
+    const tcH = 80;
+    cardBox(m, y, pw-2*m, tcH);
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('TOP 10 ERROR CODES', m+4, y+7);
+
+    const tcAreaX = m+30, tcAreaY = y+11, tcAreaW = pw-2*m-40, tcAreaH = tcH-14;
+    const tcBarH = Math.min(6, (tcAreaH-2)/topCodes10.length - 1.5);
+    const maxCodeVal = topCodes10[0]?.[1]||1;
+    topCodes10.forEach(([code, cnt], i) => {
+      const by = tcAreaY + i*(tcBarH+2.5);
+      const bw = Math.max(1, (cnt/maxCodeVal)*tcAreaW);
+      const hue = 200 + i*8;
+      doc.setFillColor(Math.round(100+i*10), Math.round(160-i*8), 255);
+      doc.roundedRect(tcAreaX, by, bw, tcBarH, 0.8, 0.8, 'F');
+      doc.setTextColor(255,179,0); doc.setFontSize(6); doc.setFont('helvetica','bold');
+      doc.text(code, m+4, by+tcBarH-1);
+      doc.setTextColor(0,212,255); doc.setFontSize(5.5); doc.setFont('helvetica','normal');
+      doc.text(String(cnt), tcAreaX+bw+2, by+tcBarH-1);
+    });
+    y += tcH + 5;
+
+    addPageFooter(2);
+
+    // ============================================================
+    // PAGE 3 – Side Summary Card + Category Severity Index + Top Error Codes Table
+    // ============================================================
+    doc.addPage();
+    fillPage(); addPageHeader('Severity Analysis & Error Code Table');
+    y = 20;
+
+    // ── Category Severity Index (progress bars) ───────────────────
+    cardBox(m, y, (pw-2*m-5)/2, 62);
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('CATEGORY SEVERITY INDEX', m+4, y+7);
+    let sevY = y+13;
+    const catOrder2 = Object.entries(cats).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+    catOrder2.forEach(([cat, cnt]) => {
+      const wPct = total ? (cnt/total) : 0;
+      const barMaxW = (pw-2*m-5)/2 - 24;
+      doc.setTextColor(...TX_LABEL); doc.setFontSize(6.5); doc.setFont('helvetica','normal');
+      doc.text(cat, m+4, sevY+4);
+      doc.setFillColor(...CARDBDR);
+      doc.roundedRect(m+20, sevY, barMaxW, 5, 1, 1, 'F');
+      doc.setFillColor(...(colMap[cat]||[150,150,150]));
+      doc.roundedRect(m+20, sevY, Math.max(0.5, barMaxW*wPct), 5, 1, 1, 'F');
+      doc.setTextColor(...(colMap[cat]||[150,150,150])); doc.setFontSize(6.5); doc.setFont('helvetica','bold');
+      doc.text(String(cnt), m+20+barMaxW+3, sevY+4);
+      sevY += 9;
+    });
+
+    // Side breakdown (right of severity)
+    const rightX = m + (pw-2*m-5)/2 + 5;
+    const rightW = (pw-2*m-5)/2;
+    cardBox(rightX, y, rightW, 62);
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('SIDE ERROR DISTRIBUTION', rightX+4, y+7);
+    let sdY = y+13;
+    const maxSideVal2 = sideEntries[0]?.[1]||1;
+    sideEntries.slice(0,8).forEach(([s,c]) => {
+      doc.setTextColor(...TX_LABEL); doc.setFontSize(6.5); doc.setFont('helvetica','normal');
+      doc.text('Side '+s, rightX+4, sdY+4);
+      const barMaxW2 = rightW - 28;
+      doc.setFillColor(...CARDBDR);
+      doc.roundedRect(rightX+24, sdY, barMaxW2, 5, 1, 1, 'F');
+      doc.setFillColor(0,212,255);
+      doc.roundedRect(rightX+24, sdY, Math.max(0.5, barMaxW2*(c/maxSideVal2)), 5, 1, 1, 'F');
+      doc.setTextColor(0,212,255); doc.setFontSize(6.5); doc.setFont('helvetica','bold');
+      doc.text(String(c), rightX+24+barMaxW2+3, sdY+4);
+      sdY += 9;
+    });
+    y += 67;
+
+    // ── TOP ERROR CODE TABLE ──────────────────────────────────────
+    doc.setTextColor(...TX_HEAD); doc.setFontSize(8); doc.setFont('helvetica','bold');
+    doc.text('TOP ERROR CODES TABLE', m, y+5);
+    y += 9;
+
+    // Table header
+    const colDefs = [
+      { x: m,     w: 10, label:'#',           align:'left'   },
+      { x: m+10,  w: 35, label:'ERROR CODE',  align:'left'   },
+      { x: m+45,  w: 20, label:'COUNT',       align:'center' },
+      { x: m+65,  w: 22, label:'%',           align:'center' },
+      { x: m+87,  w: 30, label:'CATEGORY',    align:'center' },
+      { x: m+117, w: 90, label:'BAR',         align:'left'   },
+    ];
+    const tableW = pw - 2*m;
+    doc.setFillColor(...HDRBG);
+    doc.rect(m, y, tableW, 7, 'F');
+    doc.setTextColor(...TX_WHITE); doc.setFontSize(7); doc.setFont('helvetica','bold');
+    colDefs.forEach(col => {
+      if (col.align==='center') doc.text(col.label, col.x+col.w/2, y+5, { align:'center' });
+      else doc.text(col.label, col.x+2, y+5);
+    });
+    y += 7;
+
+    const maxPDF = ph - 14;
+    let pdfPage = 3;
+    topCodesArr.forEach(([code, cnt], i) => {
+      if (y > maxPDF) {
+        addPageFooter(pdfPage); doc.addPage(); fillPage(); pdfPage++;
+        addPageHeader('Top Error Codes (cont.)');
+        y = 22;
+        doc.setFillColor(...HDRBG); doc.rect(m, y, tableW, 7, 'F');
+        doc.setTextColor(...TX_WHITE); doc.setFontSize(7); doc.setFont('helvetica','bold');
+        colDefs.forEach(col => {
+          if (col.align==='center') doc.text(col.label, col.x+col.w/2, y+5, { align:'center' });
+          else doc.text(col.label, col.x+2, y+5);
+        });
+        y += 7;
+      }
+      const rowBg = i%2===0 ? [...CARD] : (isLight ? [240,245,250] : [10,18,30]);
+      doc.setFillColor(...rowBg); doc.rect(m, y, tableW, 6, 'F');
+      const cat = codeCategory[code]||'';
+      const catColArr = colMap[cat]||[150,150,150];
+      const rowY = y+4.5;
+      doc.setTextColor(...TX_DIM); doc.setFontSize(6.5); doc.setFont('helvetica','normal');
+      doc.text(String(i+1), colDefs[0].x+2, rowY);
+      doc.setTextColor(255,179,0); doc.setFont('helvetica','bold');
+      doc.text(code, colDefs[1].x+2, rowY);
+      doc.setTextColor(0,212,255); doc.setFont('helvetica','normal');
+      doc.text(String(cnt), colDefs[2].x+colDefs[2].w/2, rowY, { align:'center' });
+      doc.setTextColor(...TX_LABEL);
+      doc.text(pctFn(cnt), colDefs[3].x+colDefs[3].w/2, rowY, { align:'center' });
+      doc.setTextColor(...catColArr);
+      doc.text(cat, colDefs[4].x+colDefs[4].w/2, rowY, { align:'center' });
+      const barFillW = Math.max(0.5, (cnt/topCodesArr[0][1])*colDefs[5].w);
+      doc.setFillColor(...CARDBDR); doc.rect(colDefs[5].x, y+1.5, colDefs[5].w, 3, 'F');
+      doc.setFillColor(13,100,200); doc.rect(colDefs[5].x, y+1.5, barFillW, 3, 'F');
+      y += 6;
+    });
+    doc.setDrawColor(...CARDBDR);
+    addPageFooter(pdfPage);
+
+    doc.save(`ProductLogAnalyzer_Dashboard_${Date.now()}.pdf`);
+    showToast('✅ Dashboard PDF exported!','success');
+  } catch(e) {
+    showToast('PDF error: '+e.message,'error');
+    console.error(e);
+  }
+}
+
+/* ========================================================
+   ANALYSIS PDF (Error Code / Category / All Logs)
+   ======================================================== */
+async function generateAnalysisPDF(productName, jsPDF, type) {
+  try {
+    let data=[], title='';
+    if (type==='errorCode') {
+      data = codeCurrentData;
+      const code = document.getElementById('codeInput').value.trim();
+      title = `Error Code Analysis: ${code}`;
+    } else if (type==='category') {
+      data = catCurrentData;
+      const cat = document.getElementById('catSelect').value;
+      title = `Category Filter: ${cat||'All'}`;
+    } else {
+      data = allCurrentData.length ? allCurrentData : logData;
+      title = 'All Log Records';
+    }
+    if (!data.length) { showToast('No data to export','warn'); return; }
+
+    const doc = new jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
+    const pw = doc.internal.pageSize.getWidth();
+    const ph = doc.internal.pageSize.getHeight();
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+    const BG   = isLight ? [245,248,252] : [4,8,16];
+    const CARD = isLight ? [255,255,255] : [8,15,28];
+    const TX_W = [255,255,255];
+    const TX_L = isLight ? [80,100,130] : [120,155,190];
+
+    const addPage = () => { doc.setFillColor(...BG); doc.rect(0,0,pw,ph,'F'); };
+    addPage();
+
+    doc.setFillColor(13,143,255); doc.rect(0,0,pw,18,'F');
+    doc.setTextColor(...TX_W); doc.setFontSize(13); doc.setFont('helvetica','bold');
+    doc.text('Product Log Analyzer — '+title, 10, 12);
+    doc.setFontSize(9); doc.setFont('helvetica','normal');
+    doc.text(`Product: ${productName} · Records: ${data.length} · ${new Date().toLocaleString()}`, pw-10, 12, { align:'right' });
+
+    const sideCount={};
+    data.forEach(r => sideCount[r.side]=(sideCount[r.side]||0)+1);
+    let y = 25;
+    doc.setTextColor(200,220,255); doc.setFontSize(9); doc.setFont('helvetica','bold');
+    doc.text('SIDE BREAKDOWN:', 10, y);
+    let sx=55;
+    Object.entries(sideCount).sort().forEach(([s,c]) => {
+      doc.setFillColor(12,21,37); doc.roundedRect(sx, y-5, 24, 8, 1,1,'F');
+      doc.setTextColor(...TX_L); doc.setFontSize(7); doc.text('Side '+s, sx+12, y-1, {align:'center'});
+      doc.setTextColor(0,212,255); doc.setFontSize(9); doc.setFont('helvetica','bold');
+      doc.text(String(c), sx+12, y+4, {align:'center'});
+      sx+=28;
+    });
+    y+=10;
+
+    doc.setFillColor(13,143,255); doc.rect(10, y, pw-20, 7,'F');
+    doc.setTextColor(...TX_W); doc.setFontSize(7.5); doc.setFont('helvetica','bold');
+    const cols=[[14,'#'],[22,'Serial'],[45,'Side'],[65,'Date'],[90,'Time'],[115,'Pulsar'],[150,'Code'],[175,'Category'],[210,'Description']];
+    cols.forEach(([x,label]) => doc.text(label, x, y+5));
+    y+=8;
+
+    let page=1;
+    const maxY=ph-14;
+    const CARD2 = isLight ? [240,245,250] : [11,19,34];
+    const catColMap = { INFO:C_INFO, MINOR:C_MINOR, MED:C_MED, MAJOR:C_MAJOR };
+    const C_INFO=[77,184,255],C_MINOR=[0,229,255],C_MED=[255,179,0],C_MAJOR=[255,61,87];
+
+    data.forEach((r,i) => {
+      if (y>maxY) {
+        doc.setFillColor(8,15,28); doc.rect(0,ph-8,pw,8,'F');
+        doc.setTextColor(60,90,120); doc.setFontSize(7);
+        doc.text(`Page ${page} · Product Log Analyzer`, pw/2, ph-3, {align:'center'});
+        doc.addPage(); page++; addPage();
+        doc.setFillColor(13,143,255); doc.rect(0,0,pw,10,'F');
+        doc.setTextColor(...TX_W); doc.setFontSize(8); doc.setFont('helvetica','bold');
+        doc.text(`${title} (cont.) — ${productName}`, 10, 7);
+        doc.setFillColor(13,143,255); doc.rect(10,12,pw-20,6,'F');
+        doc.setTextColor(...TX_W); doc.setFontSize(7);
+        cols.forEach(([x,label]) => doc.text(label, x, 16));
+        y=20;
+      }
+      doc.setFillColor(...(i%2===0 ? [...CARD] : [...CARD2]));
+      doc.rect(10, y, pw-20, 5.5,'F');
+      doc.setTextColor(80,110,140); doc.setFontSize(6.5); doc.setFont('helvetica','normal');
+      doc.text(String(i+1), 14, y+4);
+      doc.setTextColor(150,180,210); doc.text(r.serial||'', 22, y+4);
+      doc.setTextColor(0,212,255); doc.text(r.side||'', 45, y+4);
+      doc.setTextColor(120,150,180); doc.text(r.date||'', 65, y+4);
+      doc.text(r.time||'', 90, y+4);
+      doc.setTextColor(160,200,255); doc.text(r.pulsar||'', 115, y+4);
+      doc.setTextColor(255,179,0); doc.text(r.code||'', 150, y+4);
+      const catColArr = {INFO:[77,184,255],MINOR:[0,229,255],MED:[255,179,0],MAJOR:[255,61,87]}[r.category]||[150,150,150];
+      doc.setTextColor(...catColArr); doc.text(r.category||'', 175, y+4);
+      doc.setTextColor(100,130,160);
+      const desc = (r.description||'').substring(0,50)+((r.description?.length||0)>50?'…':'');
+      doc.text(desc, 210, y+4);
+      y+=5.5;
+    });
+
+    doc.setFillColor(8,15,28); doc.rect(0,ph-8,pw,8,'F');
+    doc.setTextColor(60,90,120); doc.setFontSize(7);
+    doc.text(`Page ${page} · Product Log Analyzer · Diagnostic & Analysis System`, pw/2, ph-3, {align:'center'});
+
+    doc.save(`ProductLogAnalyzer_${type}_${Date.now()}.pdf`);
+    showToast(`✅ PDF exported! (${data.length} records)`,'success');
+  } catch(e) {
+    showToast('PDF error: '+e.message,'error'); console.error(e);
+  }
+}
+
+// ===== CSV =====
+function exportAllCSV() {
+  const data = allCurrentData.length ? allCurrentData : logData;
+  const header=['Serial','Side','Date','Time','Pulsar','ErrorCode','Category','Description'];
+  const rows=data.map(r=>[r.serial,r.side,r.date,r.time,r.pulsar,r.code,r.category,`"${(r.description||'').replace(/"/g,'""')}"`]);
+  const csv=[header,...rows].map(r=>r.join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=`ProductLogAnalyzer_logs_${Date.now()}.csv`; a.click();
+  URL.revokeObjectURL(url); showToast('✅ CSV exported!','success');
+}
+
+// ===== UTILS =====
+function escHtml(str) { return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function showStatus(text) { document.getElementById('statusText').textContent=text; }
+function showLoading(show) { document.getElementById('loadingBar').style.display=show?'block':'none'; }
+function showToast(msg, type='info') {
+  const tc=document.getElementById('toastContainer');
+  const t=document.createElement('div');
+  t.className=`toast ${type}`; t.innerHTML=msg; tc.appendChild(t);
+  setTimeout(()=>{ t.style.opacity='0'; t.style.transition='opacity 0.5s'; setTimeout(()=>t.remove(),500); },3500);
+}
+
+// ===== MODAL EVENTS =====
+document.getElementById('productNameInput').addEventListener('keydown', e => {
+  if (e.key==='Enter') confirmPdfExport();
+  if (e.key==='Escape') closePdfModal();
+});
+document.getElementById('pdfModal').addEventListener('click', e => {
+  if (e.target===document.getElementById('pdfModal')) closePdfModal();
+});
+
+// ===== INIT =====
+(async function() {
+  await initDB();
+  // Apply saved theme label
+  const saved = localStorage.getItem('pla-theme') || 'dark';
+  const lbl = document.getElementById('themeLabel');
+  if (lbl) lbl.textContent = saved === 'light' ? '☀️ LIGHT' : '🌙 DARK';
+  try {
+    const saved2 = await loadLogsDB();
+    if (saved2.length>0) {
+      document.getElementById('totalBadge').style.display='block';
+      document.getElementById('totalBadge').textContent=saved2.length+' SAVED';
+      showToast(`💾 ${saved2.length} records in storage. Click "Load Saved Session" to restore.`,'info');
+    }
+  } catch(e) {}
+})();
+</script>
+</body>
+</html>
